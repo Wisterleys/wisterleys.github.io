@@ -1,0 +1,102 @@
+name: Deploy Portfolio to GitHub Pages
+
+# IMPORTANTE:
+# Antes de promover feat/portfolio-pessoal para main, configure no repositório GitHub:
+# Settings -> Pages -> Build and deployment -> Source: "GitHub Actions".
+# Este workflow publica APENAS os arquivos estáticos da allowlist abaixo,
+# impedindo que docker/, tools/, arquivos PHP e imagens pessoais não aprovadas
+# entrem no artefato publicado.
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Build static artifact from strict allowlist
+        run: |
+          rm -rf _site
+          mkdir -p \
+            _site/assets/css \
+            _site/assets/js \
+            _site/assets/img/profile \
+            _site/assets/img/projects \
+            _site/assets/img/backgrounds \
+            _site/assets/img/social \
+            _site/assets/vendor/bootstrap/css \
+            _site/assets/vendor/bootstrap/js \
+            _site/assets/vendor/bootstrap-icons/fonts
+
+          # Página principal
+          cp index.html _site/
+
+          # CSS e JS do portfólio
+          cp assets/css/style.css _site/assets/css/
+          cp assets/js/main.js _site/assets/js/
+
+          # Dependências estáticas efetivamente utilizadas (com licenças preservadas nos arquivos)
+          cp assets/vendor/bootstrap/css/bootstrap.min.css _site/assets/vendor/bootstrap/css/
+          cp assets/vendor/bootstrap/js/bootstrap.bundle.min.js _site/assets/vendor/bootstrap/js/
+          cp assets/vendor/bootstrap-icons/bootstrap-icons.css _site/assets/vendor/bootstrap-icons/
+          cp assets/vendor/bootstrap-icons/fonts/* _site/assets/vendor/bootstrap-icons/fonts/
+
+          # Diretórios públicos de imagens aprovadas (allowlist explícita — nunca copiar assets/img/ inteiro)
+          for icon in favicon.svg favicon.png apple-touch-icon.png; do
+            cp "assets/img/profile/${icon}" "_site/assets/img/profile/${icon}"
+          done
+          for dir in profile projects backgrounds social; do
+            find "assets/img/${dir}" -maxdepth 1 -type f \( -name '*.webp' -o -name '*.png' -o -name '*.jpg' -o -name '*.jpeg' \) ! -name '.tmp_*' -exec cp {} "_site/assets/img/${dir}/" \;
+          done
+
+      - name: Audit static artifact for forbidden files
+        run: |
+          echo "=== Conteúdo do artefato _site ==="
+          find _site -type f | sort
+
+          # Garantir ausência de arquivos de desenvolvimento, PHP, Docker, Git e imagens não aprovadas
+          FORBIDDEN=$(find _site \
+            \( -name '*.php' -o -name 'Dockerfile*' -o -name 'docker-compose*' \
+               -o -path '*/docker/*' -o -path '*/tools/*' -o -path '*/.git/*' -o -path '*/.github/*' \
+               -o -name 'I.jpg' -o -name 'I-fly*' -o -name 'I-Fly*' -o -name 'Polish_*' \
+               -o -name 'alive.jpg' -o -name 'code.jpg' -o -name '.env*' \))
+          if [ -n "$FORBIDDEN" ]; then
+            echo "ERRO: Arquivos proibidos detectados no artefato de deploy:"
+            echo "$FORBIDDEN"
+            exit 1
+          fi
+          echo "Auditoria do artefato aprovada: nenhum arquivo proibido encontrado."
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

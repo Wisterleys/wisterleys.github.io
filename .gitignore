@@ -1,0 +1,30 @@
+# Ambiente local
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+logs/
+
+# Arquivos temporários e intermediários de processamento de imagens
+*.tmp
+.tmp_*
+assets/img/**/.tmp_*
+tools/image-uploader/tmp/
+
+# Sessões e caches locais
+.cache/
+sessions/
+*.sess
+
+# Artefatos de QA e capturas locais
+qa-artifacts/
+screenshots/
+_site/
+
+# Sistema operacional e editores
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
