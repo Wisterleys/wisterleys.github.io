@@ -1,7 +1,6 @@
 /**
  * Portfolio Main Script — Navigation, Accessible Drawer & Scrollspy
- * Base Template: iPortfolio - v3.4.0 (BootstrapMade)
- * License: https://bootstrapmade.com/license/
+ * Author: Wisterleys
  */
 (function () {
   "use strict";
